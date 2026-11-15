@@ -511,10 +511,10 @@
         ubuntuContainerImage =
           if isLinux then
             let
-              ubuntuImageDigest = "sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c";
+              ubuntuImageDigest = "sha256:065aa8626841f16057b78b027b464cd59c4fac36c204c72dcbf48d66f5fa8a96";
               ubuntuImageHashes = {
-                "x86_64-linux" = "sha256-zzzzxDN2qCp7cyWgijWNrEdmz91wKopx4scki3mtWKY=";
-                "aarch64-linux" = "sha256-rnDxn5gHfLDOpPAS7SYT3FBjcf9S7g++uG4sVffFptQ=";
+                "x86_64-linux" = "sha256-2cLcq0AfflvNUIdO2n61juixX5wFRQfiq9sj9LZrYu0=";
+                "aarch64-linux" = "sha256-hTfawAfPN8fiAerx1bPcXeuDWOXhfBmucQMEjajr8f4=";
               };
             in
             pkgs.dockerTools.buildImage {
