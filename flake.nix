@@ -511,7 +511,7 @@
         ubuntuContainerImage =
           if isLinux then
             let
-              ubuntuImageDigest = "sha256:065aa8626841f16057b78b027b464cd59c4fac36c204c72dcbf48d66f5fa8a96";
+              ubuntuImageDigest = "sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db";
               ubuntuImageHashes = {
                 "x86_64-linux" = "sha256-2cLcq0AfflvNUIdO2n61juixX5wFRQfiq9sj9LZrYu0=";
                 "aarch64-linux" = "sha256-hTfawAfPN8fiAerx1bPcXeuDWOXhfBmucQMEjajr8f4=";

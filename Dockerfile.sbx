@@ -11,7 +11,7 @@ FROM ${SBX_TEMPLATE_VARIANT} AS sandbox-base
 
 # Build the repository's Nix profile without requiring Nix on the host or in
 # the final Docker Sandbox base image.
-FROM nixos/nix:latest@sha256:b49cb33f3a7e5cf3933ad8774529de0e3807ec5cf54987aa7ccdfb49f2fc55ed AS nix-builder
+FROM nixos/nix:latest@sha256:746280551ddc1c72177d1a597c05eacac86dfaa18d5d649bf86411278bcd5470 AS nix-builder
 
 RUN printf '%s\n' \
       'experimental-features = nix-command flakes' \
