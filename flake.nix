@@ -30,8 +30,6 @@
           default = pkgs.mkShell {
             name = "nix-dev-env";
             packages = [ self.packages.${system}.default ];
-            PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers;
-            PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
 
             shellHook = ''
               export GOPATH="''${GOPATH:-$HOME/go}"
@@ -40,9 +38,6 @@
 
               export SSL_CERT_FILE="''${SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
               export SSL_CERT_DIR="''${SSL_CERT_DIR:-${pkgs.cacert}/etc/ssl/certs}"
-
-              CHROME_PATH=$(node -p "require('${pkgs.playwright-driver}').chromium.executablePath()")
-              export CHROME_PATH
 
               if [[ $- == *i* ]]; then
                 source ${pkgs.bash-completion}/share/bash-completion/bash_completion
@@ -155,9 +150,6 @@
                 python3Packages.flake8
                 python3Packages.black
                 nodejs
-                tailwindcss_4
-                playwright-test
-                postgresql
                 sqlite
                 doctl
               ])
@@ -196,32 +188,25 @@
             touch "$out"
           '';
 
-          shell =
-            pkgs.runCommand "check-dev-shell"
-              {
-                nativeBuildInputs = [ tools ];
-                inherit (devShell) PLAYWRIGHT_BROWSERS_PATH;
-              }
-              ''
-                export HOME="$TMPDIR"
-                unset SSL_CERT_FILE SSL_CERT_DIR
-                ${devShell.shellHook}
+          shell = pkgs.runCommand "check-dev-shell" { nativeBuildInputs = [ tools ]; } ''
+            export HOME="$TMPDIR"
+            unset SSL_CERT_FILE SSL_CERT_DIR
+            ${devShell.shellHook}
 
-                for tool in bash git gh gpg ffmpeg tmux go node python playwright claude agy codex grok opencode; do
-                  test -x "${tools}/bin/$tool"
-                done
-                test -x "$CHROME_PATH"
-                test -r "$SSL_CERT_FILE"
-                test -d "$SSL_CERT_DIR"
-                test "$GOBIN" = "$HOME/go/bin"
-                [[ ":$PATH:" == *":$GOBIN:"* ]]
+            for tool in bash git gh gpg ffmpeg tmux go node python sqlite3 claude agy codex grok opencode; do
+              test -x "${tools}/bin/$tool"
+            done
+            test -r "$SSL_CERT_FILE"
+            test -d "$SSL_CERT_DIR"
+            test "$GOBIN" = "$HOME/go/bin"
+            [[ ":$PATH:" == *":$GOBIN:"* ]]
 
-                export TMUX_TMPDIR="$TMPDIR"
-                test "$(tmux -L default new-session -d \; show-options -gv mouse \; kill-server)" = on
-                echo "set -g mouse off" > "$HOME/.tmux.conf"
-                test "$(tmux -L override new-session -d \; show-options -gv mouse \; kill-server)" = off
-                touch "$out"
-              '';
+            export TMUX_TMPDIR="$TMPDIR"
+            test "$(tmux -L default new-session -d \; show-options -gv mouse \; kill-server)" = on
+            echo "set -g mouse off" > "$HOME/.tmux.conf"
+            test "$(tmux -L override new-session -d \; show-options -gv mouse \; kill-server)" = off
+            touch "$out"
+          '';
         }
       );
     };

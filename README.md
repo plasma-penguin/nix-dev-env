@@ -11,9 +11,10 @@ nix develop
 This opens Bash with a Git-aware prompt, tab completion, shared history, and
 `ll`, `la`, and `l` aliases. Type `exit` to leave.
 
-The shell includes Go, Python, Node.js, Playwright and its browsers, PostgreSQL,
-SQLite, and GitHub CLI. It adds `$GOBIN` to your path and enables mouse support
-in tmux unless your configuration overrides it.
+The shell includes Go, Python, Node.js, SQLite, and GitHub CLI. It adds
+`$GOBIN` to your path and enables mouse support in tmux unless your
+configuration overrides it. Keep project-specific dependencies in each
+project’s own `flake.nix`.
 
 Claude Code, Antigravity CLI, Codex, Grok, and OpenCode use their normal
 permission settings.
