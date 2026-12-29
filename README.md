@@ -1,263 +1,90 @@
 # nix-dev-env
 
-This repo exposes the same development environment in a few consistent ways:
+A Nix development shell for Linux (x86-64 or ARM64) and macOS (Apple silicon).
 
-| Mode | Command | Platforms | Notes |
-| --- | --- | --- | --- |
-| Interactive dev shell | `nix develop` | Linux, macOS | Canonical interactive entrypoint. Loads prompt, completion, and shell profile snippets. |
-| One-off tool access | `nix shell . -c <cmd>` | Linux, macOS | Fast ephemeral access to the default toolchain without running the shell hook. |
-| Installed profile | `nix profile add .` | Linux, macOS | Installs the same default package into your user profile. |
-| Validation | `nix flake check` | Linux, macOS | Runs the declarative checks for the current system. On Linux, that includes both container image builds. |
-| Formatting | `nix fmt` | Linux, macOS | Formats the repo with the flake formatter. |
-| Scratch container image | `nix build .#containerImage` | Linux | Barebones image with no upstream base image. |
-| Ubuntu container image | `nix build .#containerImageUbuntu` | Linux | Ubuntu-based image for tools that expect a conventional distro base. |
-| Dockerfile build | `docker build .` | Linux, macOS | Host does not need Nix preinstalled. |
+With `nix-command` and `flakes` enabled in Nix, open the shell from the repo root.
 
-## Quickstart
-
-To speed up local `nix develop`, `nix shell`, `nix profile add .`, and `nix flake check`, configure the public `https://cache.numtide.com` binary cache once on your host Nix installation. This environment includes LLM tool packages from [numtide/llm-agents.nix](https://github.com/numtide/llm-agents.nix), and without that cache Nix may need to build them from source, which is much slower.
-
-Add the following lines to `~/.config/nix/nix.conf` on single-user Nix installs, or to `/etc/nix/nix.conf` on multi-user or daemon-backed installs:
-
-```conf
-extra-substituters = https://cache.numtide.com
-extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
-```
-
-If your system uses `nix-daemon` or another multi-user setup, update `/etc/nix/nix.conf`, not just your user config. CI, the devcontainer, and the Dockerfile already configure this cache explicitly.
-
-Open the canonical interactive development shell:
-
-```bash
+```sh
 nix develop
 ```
 
-Run one-off commands with the same toolchain:
+This opens Bash with a Git-aware prompt, tab completion, shared history, and
+`ll`, `la`, and `l` aliases. Type `exit` to leave.
 
-```bash
-nix shell . -c <command>
-```
+The shell includes Go, Python, Node.js, Git, and GitHub CLI. It adds
+`$GOBIN` to your path and enables mouse support in tmux unless your
+configuration overrides it.
 
-You can still run bare `nix shell .`, but it will not load the prompt/completion/profile behavior that `nix develop` and the container images use.
+Use `uv` to manage Python projects and `uvx` to run Python tools, including
+MCP servers, in isolated environments.
 
-Install the environment into your profile:
+Use `sqlite3` for SQLite files or `psql` to connect to PostgreSQL. The shell
+includes the PostgreSQL server tools and leaves startup to you.
 
-```bash
-nix profile add .
-```
+## Switch projects with `cd`
 
-Validate the flake:
+`nix develop` enables `direnv` in Bash. Entering a project loads its default
+dev shell’s tools and environment variables. Leaving restores your previous
+environment. The bundled `nix-direnv` caches the shell for later visits unless
+you already have your own direnv configuration.
 
-```bash
-nix flake check
-```
+1. Add a line containing `use flake` to the project’s `.envrc` beside `flake.nix`.
+2. Review both files. If you trust them, run `direnv allow` in the project
+   root. Review and approve `.envrc` again whenever it changes.
+3. Commit `.envrc` and add `.direnv/` to the project’s `.gitignore`.
 
-## Container images
+### Use direnv in your regular terminal
 
-Both container variants run as the non-root user `nonroot` with `HOME=/home/nonroot` and `WORKDIR=/app`.
+To use the same tools outside `nix develop`, run `nix profile add .` from
+this repo. Later changes to the flake won’t update that profile automatically.
 
-Build the scratch image:
+Add the hook for your shell at the end of its configuration file.
 
-```bash
-nix build .#containerImage
-docker load < result
-docker run --rm -it nix-dev-env:latest
-```
-
-Build the Ubuntu image:
-
-```bash
-nix build .#containerImageUbuntu
-docker load < result
-docker run --rm -it nix-dev-env-ubuntu:latest
-```
-
-With Podman bind mounts, map the host user onto the image's `nonroot` account:
-
-```bash
-podman run --rm -it --userns=keep-id:uid=1000,gid=1000 -v "$PWD:/app" nix-dev-env-ubuntu:latest
-```
-
-## Dockerfile
-
-The included [Dockerfile](/Users/plasma-penguin/code/nix-dev-env/Dockerfile) builds from `nixos/nix`, installs the flake's default package, sets up the same profile snippets, and then drops to `nonroot` with `HOME=/home/nonroot` and `WORKDIR=/app`.
-
-```bash
-docker build -t nix-dev-env-dockerfile .
-docker run --rm -it -v "$PWD:/app" nix-dev-env-dockerfile
-```
-
-## Docker Sandboxes (`sbx`)
-
-The included `Dockerfile.sbx` installs the same flake package into an agent-specific [Docker Sandbox template](https://docs.docker.com/ai/sandboxes/). Its `-docker` base variants give every sandbox its own isolated Docker Engine as well as the Nix development environment; Nix does not need to be installed on the host.
-
-The template variant is selected at build time. Codex is the default:
-
-| Agent | `SBX_TEMPLATE_VARIANT` | Suggested image tag |
+| Shell | File | Line to add |
 | --- | --- | --- |
-| Codex | `codex-docker` (default) | `nix-dev-env-sbx:codex` |
-| OpenCode | `opencode-docker` | `nix-dev-env-sbx:opencode` |
-| Shell (no managed agent) | `shell-docker` | `nix-dev-env-sbx:shell` |
+| Bash | `~/.bashrc` | `eval "$(direnv hook bash)"` |
+| Zsh | `~/.zshrc` | `eval "$(direnv hook zsh)"` |
 
-The three Sandbox templates and the `nixos/nix` builder are pinned to their
-multi-architecture image digests in `Dockerfile.sbx`. The weekly update
-workflow refreshes those pins after verifying that each image still provides
-both AMD64 and ARM64 variants.
+To enable caching, include the following line in `~/.config/direnv/direnvrc`
+unless you already use `nix-direnv`. Restart your shell after setup.
 
-Build one or more variants with Docker:
-
-```bash
-# Codex (uses the default build argument)
-docker build --provenance=false \
-  -f Dockerfile.sbx \
-  -t nix-dev-env-sbx:codex .
-
-# OpenCode
-docker build --provenance=false \
-  -f Dockerfile.sbx \
-  --build-arg SBX_TEMPLATE_VARIANT=opencode-docker \
-  -t nix-dev-env-sbx:opencode .
-
-# Agent-less shell
-docker build --provenance=false \
-  -f Dockerfile.sbx \
-  --build-arg SBX_TEMPLATE_VARIANT=shell-docker \
-  -t nix-dev-env-sbx:shell .
+```sh
+source "$HOME/.nix-profile/share/nix-direnv/direnvrc"
 ```
 
-The sandbox runtime does not share the host Docker daemon's image store. To use a locally built template without pushing it to a registry, export and load it explicitly:
+## Host tools
 
-```bash
-docker image save nix-dev-env-sbx:codex -o /tmp/nix-dev-env-sbx-codex.tar
-sbx template load /tmp/nix-dev-env-sbx-codex.tar
-```
+Keep shared development tools in this flake and project-specific dependencies
+in each project’s own `flake.nix`.
 
-The agent passed to `sbx run` must match the template base. Start a Codex sandbox on a private clone of the current Git repository with:
+Install AI coding tools on your host using each vendor’s official installer.
+The shell uses your existing `PATH` for these tools, SSH, editors, pagers,
+and utilities such as `curl`, `zip`, and `unzip`.
 
-```bash
-sbx run \
-  --name codex-agent-1 \
-  --clone \
-  --template nix-dev-env-sbx:codex \
-  codex .
-```
+`nix develop` also adds Nix’s standard build tools, so commands like `ls`,
+`sed`, `make`, and `cc` can still resolve to Nix versions. Run `type -a ssh`
+or `type -a ls` to see which command Bash finds first.
 
-`--clone` is recommended when running agents in parallel because each agent works in its own private repository clone. Omit `--clone` to mount the host workspace directly instead; changes made by the agent then appear immediately in the host directory. A second isolated agent can use the same cached template with a different name:
+### Run an AI agent in a project
 
-```bash
-sbx run \
-  --name codex-agent-2 \
-  --clone \
-  --template nix-dev-env-sbx:codex \
-  codex .
-```
+From a project root with a trusted `flake.nix`, run `nix develop -c claude`
+to start Claude Code in the project’s dev shell. Replace `claude` with
+your agent’s command.
 
-Common lifecycle and interaction commands:
+When an agent changes directories in a non-interactive shell, `cd` alone
+doesn’t trigger `direnv`. From the project root, `direnv exec . npm test`
+runs `npm test` with the project’s approved `.envrc` loaded.
 
-```bash
-# List sandboxes
-sbx ls
+## Other ways to use the tools
 
-# Start a stopped sandbox and reattach to its configured agent
-sbx run --name codex-agent-1
+- `nix develop -c go version` runs one command with the shell settings.
+- `nix shell . -c go version` runs a tool without loading the shell settings.
 
-# Open a shell (also starts the sandbox if it is stopped)
-sbx exec -it codex-agent-1 bash
+## Maintenance
 
-# Use the sandbox's isolated Docker Engine
-sbx exec codex-agent-1 -- docker ps
-sbx exec codex-agent-1 -- docker compose up -d
+Edit the package list in [flake.nix](flake.nix), then run `nix fmt` and
+`nix flake check`.
 
-# Publish a sandbox port on the host
-sbx ports codex-agent-1 --publish 3000:3000
-
-# Stop while preserving the VM, agent state, packages, and Docker data
-sbx stop codex-agent-1
-
-# Permanently remove the sandbox and its associated state
-sbx rm codex-agent-1
-```
-
-Launch the other image variants with their matching agents:
-
-```bash
-sbx run --template nix-dev-env-sbx:opencode opencode .
-sbx run --template nix-dev-env-sbx:shell shell .
-```
-
-For Codex authentication, `sbx run` prompts on first use, or credentials can be configured ahead of time with `sbx secret set openai --oauth`.
-
-## Makefile
-
-The [Makefile](/Users/plasma-penguin/code/nix-dev-env/Makefile) mirrors the flake outputs:
-
-- `make shell`
-- `make dev`
-- `make tools`
-- `make install`
-- `make fmt`
-- `make check`
-- `make build`
-- `make build-ubuntu`
-- `make run`
-- `make run-ubuntu`
-
-`make shell` and `make dev` both open the canonical `nix develop` environment. `make tools` is the ephemeral `nix shell .` path for one-off commands. If `podman` is installed, it is preferred by default so rootless runs automatically use `--userns=keep-id:uid=1000,gid=1000`. You can override the engine or bind mount path with `CONTAINER_ENGINE=...` and `APP_DIR=...`.
-
-## CI/CD
-
-GitHub Actions is split into two flows:
-
-- `CI` runs on every pull request and push to `main`. It runs `nix flake check`, tests `nix shell` / `nix develop`, validates the Dockerfile image, smoke-tests both Nix-built container images, and builds and smoke-tests all three Docker Sandbox variants on AMD64 and ARM64. Pushes to `main` publish all of the tested images.
-- `Weekly Update` runs every Sunday at 06:00 UTC (and on demand), refreshes all flake inputs, repins the Ubuntu and Docker Sandbox base images, validates the updated revision, and publishes the fresh images directly.
-
-Pushes to `main` and weekly dependency updates publish multi-architecture images to Docker Hub with:
-
-- scratch tags: `latest` and `sha-<commit>`
-- Ubuntu tags: `ubuntu-latest` and `ubuntu-sha-<commit>`
-- Codex Sandbox tags: `sbx-codex` and `sbx-codex-sha-<commit>`
-- Shell Sandbox tags: `sbx-shell` and `sbx-shell-sha-<commit>`
-- OpenCode Sandbox tags: `sbx-opencode` and `sbx-opencode-sha-<commit>`
-
-For example, with the default Docker Hub repository name:
-
-```bash
-sbx run \
-  --template docker.io/your-dockerhub-user/nix-dev-env:sbx-codex \
-  codex .
-```
-
-The publish jobs require:
-
-- `DOCKERHUB_USERNAME`
-- `DOCKERHUB_TOKEN`
-- optional `DOCKERHUB_REPO`
-
-If `DOCKERHUB_REPO` is unset, the workflows publish to `${DOCKERHUB_USERNAME}/nix-dev-env`. The CI workflows configure the public `https://cache.numtide.com` binary cache directly in their Nix settings.
-
-## VS Code
-
-The checked-in `.devcontainer` setup uses an Ubuntu base image plus the Nix devcontainer feature to install this flake directly. It also configures the public Numtide binary cache explicitly. If you want to use the published prebuilt image instead, point your devcontainer at the Ubuntu tag and keep the remote user non-root:
-
-```json
-{
-  "name": "nix-dev-env",
-  "image": "your-dockerhub-user/nix-dev-env:ubuntu-latest",
-  "workspaceMount": "source=${localWorkspaceFolder},target=/app,type=bind",
-  "workspaceFolder": "/app",
-  "remoteUser": "nonroot",
-  "containerUser": "nonroot",
-  "overrideCommand": true,
-  "runArgs": ["--entrypoint", ""]
-}
-```
-
-If you use Podman for VS Code devcontainers, add the keep-id user namespace mapping to `runArgs` as well:
-
-```json
-"runArgs": [
-  "--entrypoint",
-  "",
-  "--userns=keep-id:uid=1000,gid=1000"
-]
-```
+The [weekly workflow](.github/workflows/weekly-update.yml) updates nixpkgs
+and runs the checks before committing [flake.lock](flake.lock). To update
+locally, run `nix flake update` followed by `nix flake check`.
