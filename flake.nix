@@ -1,18 +1,10 @@
 {
   description = "Development shell for Linux and macOS";
 
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    llm-agents.url = "github:numtide/llm-agents.nix";
-    llm-agents.inputs.nixpkgs.follows = "nixpkgs";
-  };
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
   outputs =
-    {
-      self,
-      nixpkgs,
-      llm-agents,
-    }:
+    { self, nixpkgs }:
     let
       forAllSystems = nixpkgs.lib.genAttrs [
         "x86_64-linux"
@@ -97,7 +89,8 @@
               ln -s ${pkgs.postgresql}/lib "$out/lib"
             '';
             paths =
-              (with pkgs; [
+              with pkgs;
+              [
                 # Shell and utilities
                 bash
                 bash-completion
@@ -144,15 +137,8 @@
                 postgresql
                 sqlite
                 doctl
-              ])
-              ++ (with llm-agents.packages.${system}; [
-                claude-code
-                antigravity-cli
-                codex
-                grok
-                opencode2
-              ])
-              ++ nixpkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.traceroute;
+              ]
+              ++ lib.optional stdenv.hostPlatform.isLinux traceroute;
           };
         }
       );
@@ -177,7 +163,7 @@
             unset SSL_CERT_FILE SSL_CERT_DIR
             ${devShell.shellHook}
 
-            for tool in bash direnv git gh gpg ffmpeg tmux go node python psql postgres sqlite3 claude agy codex grok opencode2; do
+            for tool in bash direnv git gh gpg ffmpeg tmux go node python psql postgres sqlite3; do
               test -x "${tools}/bin/$tool"
             done
             test -r "${tools}/share/nix-direnv/direnvrc"

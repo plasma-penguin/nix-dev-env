@@ -18,22 +18,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
         with:
-          extra-conf: |
-            experimental-features = nix-command flakes
-            extra-substituters = https://cache.numtide.com
-            extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
+          extra-conf: experimental-features = nix-command flakes
 
       - run: nix flake update
-      - name: Verify agent sources, check the flake and commit the lock file
+      - name: Check and commit the nixpkgs update
         shell: bash
         run: |
           if git diff --quiet -- flake.lock; then
             exit 0
           fi
-          python3 .github/scripts/verify_agent_sources.py
           nix flake check --no-update-lock-file --all-systems --no-build
           nix flake check --no-update-lock-file
           git config user.email "action@github.com"
           git config user.name "GitHub Action"
-          git commit -m "chore: update flake inputs" -- flake.lock
+          git commit -m "chore: update nixpkgs" -- flake.lock
           git push origin HEAD:main
