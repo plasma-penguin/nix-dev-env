@@ -46,7 +46,6 @@
                 HISTSIZE=100000
                 HISTFILESIZE=200000
                 HISTCONTROL=ignoredups:erasedups
-                PROMPT_COMMAND="history -a; history -n; ''${PROMPT_COMMAND:-}"
 
                 GIT_PS1_SHOWDIRTYSTATE=1
                 GIT_PS1_SHOWUPSTREAM=auto
@@ -56,6 +55,14 @@
                 alias ll='ls -alF'
                 alias la='ls -A'
                 alias l='ls -CF'
+
+                # Use the bundled nix-direnv config unless the user has their own.
+                if [[ -z ''${DIRENV_CONFIG:-} && ! -e "$HOME/.direnvrc" &&
+                      ! -e "''${XDG_CONFIG_HOME:-$HOME/.config}/direnv" ]]; then
+                  export DIRENV_CONFIG=${pkgs.nix-direnv}/share/nix-direnv
+                fi
+                eval "$(direnv hook bash)"
+                PROMPT_COMMAND="history -a; history -n; ''${PROMPT_COMMAND:-}"
               fi
             '';
           };
@@ -94,6 +101,8 @@
                 # Shell and utilities
                 bash
                 bash-completion
+                direnv
+                nix-direnv
                 cacert
                 watch
                 tmuxWithMouse
@@ -168,9 +177,10 @@
             unset SSL_CERT_FILE SSL_CERT_DIR
             ${devShell.shellHook}
 
-            for tool in bash git gh gpg ffmpeg tmux go node python psql postgres sqlite3 claude agy codex grok opencode2; do
+            for tool in bash direnv git gh gpg ffmpeg tmux go node python psql postgres sqlite3 claude agy codex grok opencode2; do
               test -x "${tools}/bin/$tool"
             done
+            test -r "${tools}/share/nix-direnv/direnvrc"
             test -r "$SSL_CERT_FILE"
             test -d "$SSL_CERT_DIR"
             test "$GOBIN" = "$HOME/go/bin"

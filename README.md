@@ -21,6 +21,35 @@ includes the PostgreSQL server tools and leaves startup to you.
 Claude Code, Antigravity CLI, Codex, Grok, and the OpenCode 2 preview
 (`opencode2`) use their normal permission settings.
 
+## Switch projects with `cd`
+
+`nix develop` enables `direnv` in Bash. Entering a project loads its default
+dev shell’s tools and environment variables. Leaving restores your previous
+environment. The bundled `nix-direnv` caches the shell for later visits unless
+you already have your own direnv configuration.
+
+1. Add a line containing `use flake` to the project’s `.envrc` beside `flake.nix`.
+2. Review both files. If you trust them, run `direnv allow` in the project
+   root. Review and approve `.envrc` again whenever it changes.
+3. Commit `.envrc` and add `.direnv/` to the project’s `.gitignore`.
+
+### Use direnv in your regular terminal
+
+To use the same tools outside `nix develop`, run `nix profile add .` from
+this repo. Add the hook for your shell at the end of its configuration file.
+
+| Shell | File | Line to add |
+| --- | --- | --- |
+| Bash | `~/.bashrc` | `eval "$(direnv hook bash)"` |
+| Zsh | `~/.zshrc` | `eval "$(direnv hook zsh)"` |
+
+To enable caching, include the following line in `~/.config/direnv/direnvrc`
+unless you already use `nix-direnv`. Restart your shell after setup.
+
+```sh
+source "$HOME/.nix-profile/share/nix-direnv/direnvrc"
+```
+
 ## Host tools
 
 The shell uses your existing `PATH` for SSH, editors, pagers, and utilities
@@ -35,7 +64,6 @@ or `type -a ls` to see which command Bash finds first.
 
 - `nix develop -c go version` runs one command with the shell settings.
 - `nix shell . -c go version` runs a tool without loading the shell settings.
-- `nix profile add .` installs the same tools in your Nix profile.
 
 ## Maintenance
 
