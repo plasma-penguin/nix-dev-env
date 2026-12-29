@@ -133,6 +133,7 @@
                 python3Packages.pip
                 python3Packages.flake8
                 python3Packages.black
+                uv
                 nodejs
                 postgresql
                 sqlite
@@ -163,7 +164,7 @@
             unset SSL_CERT_FILE SSL_CERT_DIR
             ${devShell.shellHook}
 
-            for tool in bash direnv git gh gpg ffmpeg tmux go node python psql postgres sqlite3; do
+            for tool in bash direnv git gh gpg ffmpeg tmux go node python uv uvx psql postgres sqlite3; do
               test -x "${tools}/bin/$tool"
             done
             test -r "${tools}/share/nix-direnv/direnvrc"

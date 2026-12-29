@@ -15,6 +15,9 @@ The shell includes Go, Python, Node.js, Git, and GitHub CLI. It adds
 `$GOBIN` to your path and enables mouse support in tmux unless your
 configuration overrides it.
 
+Use `uv` to manage Python projects and `uvx` to run Python tools, including
+MCP servers, in isolated environments.
+
 Use `sqlite3` for SQLite files or `psql` to connect to PostgreSQL. The shell
 includes the PostgreSQL server tools and leaves startup to you.
 
@@ -61,6 +64,16 @@ and utilities such as `curl`, `zip`, and `unzip`.
 `nix develop` also adds Nix’s standard build tools, so commands like `ls`,
 `sed`, `make`, and `cc` can still resolve to Nix versions. Run `type -a ssh`
 or `type -a ls` to see which command Bash finds first.
+
+### Run an AI agent in a project
+
+From a project root with a trusted `flake.nix`, run `nix develop -c claude`
+to start Claude Code in the project’s dev shell. Replace `claude` with
+your agent’s command.
+
+When an agent changes directories in a non-interactive shell, `cd` alone
+doesn’t trigger `direnv`. From the project root, `direnv exec . npm test`
+runs `npm test` with the project’s approved `.envrc` loaded.
 
 ## Other ways to use the tools
 
