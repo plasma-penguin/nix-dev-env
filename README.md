@@ -1,90 +1,126 @@
 # nix-dev-env
 
-A Nix development shell for Linux (x86-64 or ARM64) and macOS (Apple silicon).
+A shared Nix development shell for Linux (x86-64 and ARM64) and macOS
+(Apple silicon). Keep everyday tools here, project dependencies in each
+project’s flake, and personal tools like editors and AI clients on the host.
 
-With `nix-command` and `flakes` enabled in Nix, open the shell from the repo root.
+## Get started
+
+If you already use Nix with flakes, skip to [Open the shell](#open-the-shell).
+
+1. [Install Nix](https://nixos.org/download/) for your system.
+
+   **Linux with systemd**
+
+   ```sh
+   curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install | sh -s -- --daemon
+   ```
+
+   **macOS**
+
+   ```sh
+   curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install | sh
+   ```
+
+2. Open a new terminal and run `nix --version`. If your installer hasn’t
+   enabled flakes, add this line to `~/.config/nix/nix.conf`, creating
+   the directory and file if needed.
+
+   ```ini
+   extra-experimental-features = nix-command flakes
+   ```
+
+## Open the shell
+
+Run this from any directory, without cloning the repository.
 
 ```sh
-nix develop
+nix develop github:plasma-penguin/nix-dev-env
 ```
 
-This opens Bash with a Git-aware prompt, tab completion, shared history, and
+In a local checkout, use `nix develop` to test your changes. Both commands
+open Bash with a Git-aware prompt, tab completion, shared history, and
 `ll`, `la`, and `l` aliases. Type `exit` to leave.
 
-The shell includes Go, Python, Node.js, Git, and GitHub CLI. It adds
-`$GOBIN` to your path and enables mouse support in tmux unless your
-configuration overrides it.
+- The shell includes Go, Python, Node.js, Git, and GitHub CLI. It adds
+  `$GOBIN` to your path and enables mouse support in tmux unless your
+  configuration overrides it.
+- Use `uv` to manage Python projects and `uvx` to run Python tools in isolation.
+- Use `sqlite3` for SQLite files or `psql` to connect to PostgreSQL. The
+  PostgreSQL server tools are included. You choose when to start the server.
 
-Use `uv` to manage Python projects and `uvx` to run Python tools, including
-MCP servers, in isolated environments.
+## Install the tools in your regular terminal
 
-Use `sqlite3` for SQLite files or `psql` to connect to PostgreSQL. The shell
-includes the PostgreSQL server tools and leaves startup to you.
+For persistent access to the tools, install the package from GitHub once.
+
+```sh
+nix profile add github:plasma-penguin/nix-dev-env
+```
+
+This leaves your regular shell and prompt in place. The installed profile
+stays pinned until you pull in the latest tested version.
+
+```sh
+nix profile upgrade nix-dev-env
+```
 
 ## Switch projects with `cd`
 
-`nix develop` enables `direnv` in Bash. Entering a project loads its default
-dev shell’s tools and environment variables. Leaving restores your previous
-environment. The bundled `nix-direnv` caches the shell for later visits unless
-you already have your own direnv configuration.
+The interactive shell started by `nix develop` already enables `direnv`
+and uses the bundled `nix-direnv` cache unless you have your own configuration.
 
-1. Add a line containing `use flake` to the project’s `.envrc` beside `flake.nix`.
-2. Review both files. If you trust them, run `direnv allow` in the project
-   root. Review and approve `.envrc` again whenever it changes.
-3. Commit `.envrc` and add `.direnv/` to the project’s `.gitignore`.
-
-### Use direnv in your regular terminal
-
-To use the same tools outside `nix develop`, run `nix profile add .` from
-this repo. Later changes to the flake won’t update that profile automatically.
-
-Add the hook for your shell at the end of its configuration file.
+If you installed the profile, enable the hook in your regular shell.
 
 | Shell | File | Line to add |
 | --- | --- | --- |
 | Bash | `~/.bashrc` | `eval "$(direnv hook bash)"` |
 | Zsh | `~/.zshrc` | `eval "$(direnv hook zsh)"` |
 
-To enable caching, include the following line in `~/.config/direnv/direnvrc`
-unless you already use `nix-direnv`. Restart your shell after setup.
+For caching, add the following line to `~/.config/direnv/direnvrc` unless
+you already use `nix-direnv`. Restart your shell after setup.
 
 ```sh
 source "$HOME/.nix-profile/share/nix-direnv/direnvrc"
 ```
 
-## Host tools
+### Set up each project once
 
-Keep shared development tools in this flake and project-specific dependencies
-in each project’s own `flake.nix`.
+1. Add `use flake` to the project’s `.envrc` beside `flake.nix`.
+2. Review both files. If you trust them, run `direnv allow` in the project
+   root. Review and approve `.envrc` again whenever it changes.
+3. Commit `.envrc` and add `.direnv/` to the project’s `.gitignore`.
 
-Install AI coding tools on your host using each vendor’s official installer.
-The shell uses your existing `PATH` for these tools, SSH, editors, pagers,
-and utilities such as `curl`, `zip`, and `unzip`.
+Entering the directory now loads its default dev shell. Leaving restores
+your previous environment.
 
-`nix develop` also adds Nix’s standard build tools, so commands like `ls`,
-`sed`, `make`, and `cc` can still resolve to Nix versions. Run `type -a ssh`
-or `type -a ls` to see which command Bash finds first.
+## Host tools and AI agents
 
-### Run an AI agent in a project
+Install AI coding tools using each vendor’s official installer. The shell
+uses your existing `PATH` for these tools, SSH, editors, pagers, and
+utilities such as `curl`, `zip`, and `unzip`.
 
-From a project root with a trusted `flake.nix`, run `nix develop -c claude`
-to start Claude Code in the project’s dev shell. Replace `claude` with
-your agent’s command.
+From a project with a trusted flake, run `nix develop -c claude` to start
+Claude Code with the project’s tools. Substitute your preferred agent.
+In non-interactive shells, `cd` alone doesn’t trigger `direnv`. Use
+`direnv exec . npm test` to run a command with the approved environment.
 
-When an agent changes directories in a non-interactive shell, `cd` alone
-doesn’t trigger `direnv`. From the project root, `direnv exec . npm test`
-runs `npm test` with the project’s approved `.envrc` loaded.
-
-## Other ways to use the tools
-
-- `nix develop -c go version` runs one command with the shell settings.
-- `nix shell . -c go version` runs a tool without loading the shell settings.
+`nix develop` adds Nix’s standard build tools, so `ls`, `sed`, `make`, and
+`cc` can resolve to Nix versions. Use `type -a` to check which command runs.
 
 ## Maintenance
 
-Edit the package list in [flake.nix](flake.nix), then run `nix fmt` and
-`nix flake check`.
+Edit [flake.nix](flake.nix), then run `nix fmt` and `nix flake check`.
+To try a newer nixpkgs locally, run `nix flake update` before checking.
 
-The [weekly workflow](.github/workflows/weekly-update.yml) updates nixpkgs
-and runs the checks before committing [flake.lock](flake.lock). To update
-locally, run `nix flake update` followed by `nix flake check`.
+Every Sunday at 06:00 UTC, the [weekly workflow](.github/workflows/weekly-update.yml)
+updates [flake.lock](flake.lock) from `nixpkgs-unstable`. If the lockfile
+changes, the workflow runs [CI](.github/workflows/ci.yml) on a temporary
+branch. It fast-forwards `main` to that exact commit only if all three
+platforms pass and `main` hasn’t moved. A failed run leaves `main` untouched.
+You can retry from **Actions → Weekly Update → Run workflow** on `main`.
+
+Dependabot groups GitHub Actions updates into weekly pull requests.
+CI requests GitHub auto-merge for tested, workflow-only updates from Dependabot.
+Keep **Allow auto-merge** enabled and require **Linux checks (amd64)**,
+**Linux checks (arm64)**, and **macOS checks** on `main`. Weekly updates
+need permission to fast-forward `main` after these checks pass.

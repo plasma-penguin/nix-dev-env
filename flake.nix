@@ -155,7 +155,10 @@
         in
         {
           formatting = pkgs.runCommand "check-formatting" { } ''
-            ${pkgs.nixfmt}/bin/nixfmt --check ${./flake.nix}
+            cp -r ${./.} source
+            chmod -R u+w source
+            cd source
+            ${pkgs.lib.getExe self.formatter.${system}} --ci --tree-root . --walk filesystem
             touch "$out"
           '';
 
@@ -164,9 +167,14 @@
             unset SSL_CERT_FILE SSL_CERT_DIR
             ${devShell.shellHook}
 
-            for tool in bash direnv git gh gpg ffmpeg tmux go node python uv uvx psql postgres sqlite3; do
-              test -x "${tools}/bin/$tool"
+            for tool in bash git gh gpg node python uv uvx psql postgres; do
+              "${tools}/bin/$tool" --version
             done
+            direnv version
+            ffmpeg -version
+            go version
+            test "$(sqlite3 :memory: 'SELECT 1;')" = 1
+
             test -r "${tools}/share/nix-direnv/direnvrc"
             test -r "$SSL_CERT_FILE"
             test -d "$SSL_CERT_DIR"
