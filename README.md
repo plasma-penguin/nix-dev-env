@@ -11,12 +11,15 @@ nix develop
 This opens Bash with a Git-aware prompt, tab completion, shared history, and
 `ll`, `la`, and `l` aliases. Type `exit` to leave.
 
-The shell includes Go, Python, Node.js, SQLite, Git, and GitHub CLI. It adds
+The shell includes Go, Python, Node.js, Git, and GitHub CLI. It adds
 `$GOBIN` to your path and enables mouse support in tmux unless your
 configuration overrides it.
 
-Claude Code, Antigravity CLI, Codex, Grok, and OpenCode use their normal
-permission settings.
+Use `sqlite3` for SQLite files or `psql` to connect to PostgreSQL. The shell
+includes the PostgreSQL server tools and leaves startup to you.
+
+Claude Code, Antigravity CLI, Codex, Grok, and the OpenCode 2 preview
+(`opencode2`) use their normal permission settings.
 
 ## Host tools
 

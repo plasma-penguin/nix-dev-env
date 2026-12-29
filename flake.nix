@@ -85,6 +85,10 @@
               "/bin"
               "/share"
             ];
+            # PostgreSQL looks for server modules relative to its executable.
+            postBuild = ''
+              ln -s ${pkgs.postgresql}/lib "$out/lib"
+            '';
             paths =
               (with pkgs; [
                 # Shell and utilities
@@ -128,6 +132,7 @@
                 python3Packages.flake8
                 python3Packages.black
                 nodejs
+                postgresql
                 sqlite
                 doctl
               ])
@@ -136,7 +141,7 @@
                 antigravity-cli
                 codex
                 grok
-                opencode
+                opencode2
               ])
               ++ nixpkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.traceroute;
           };
@@ -163,13 +168,15 @@
             unset SSL_CERT_FILE SSL_CERT_DIR
             ${devShell.shellHook}
 
-            for tool in bash git gh gpg ffmpeg tmux go node python sqlite3 claude agy codex grok opencode; do
+            for tool in bash git gh gpg ffmpeg tmux go node python psql postgres sqlite3 claude agy codex grok opencode2; do
               test -x "${tools}/bin/$tool"
             done
             test -r "$SSL_CERT_FILE"
             test -d "$SSL_CERT_DIR"
             test "$GOBIN" = "$HOME/go/bin"
             [[ ":$PATH:" == *":$GOBIN:"* ]]
+
+            initdb -D "$TMPDIR/pgdata" --no-locale --encoding=UTF8 --auth=reject --no-sync
 
             export TMUX_TMPDIR="$TMPDIR"
             test "$(tmux -L default new-session -d \; show-options -gv mouse \; kill-server)" = on
