@@ -11,13 +11,22 @@ nix develop
 This opens Bash with a Git-aware prompt, tab completion, shared history, and
 `ll`, `la`, and `l` aliases. Type `exit` to leave.
 
-The shell includes Go, Python, Node.js, SQLite, and GitHub CLI. It adds
+The shell includes Go, Python, Node.js, SQLite, Git, and GitHub CLI. It adds
 `$GOBIN` to your path and enables mouse support in tmux unless your
-configuration overrides it. Keep project-specific dependencies in each
-project’s own `flake.nix`.
+configuration overrides it.
 
 Claude Code, Antigravity CLI, Codex, Grok, and OpenCode use their normal
 permission settings.
+
+## Host tools
+
+The shell uses your existing `PATH` for SSH, editors, pagers, and utilities
+such as `curl`, `zip`, and `unzip`. Install them on the host if you need them.
+Keep project-specific dependencies in each project’s own `flake.nix`.
+
+`nix develop` also adds Nix’s standard build tools, so commands like `ls`,
+`sed`, `make`, and `cc` can still resolve to Nix versions. Run `type -a ssh`
+or `type -a ls` to see which command Bash finds first.
 
 ## Other ways to use the tools
 

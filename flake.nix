@@ -53,8 +53,6 @@
                 PS1='\[\e[34m\][nix-dev] \[\e[32m\]\u@\h\[\e[0m\]:\[\e[33m\]\w'
                 PS1+='\[\e[36m\]$(__git_ps1 " (%s)")\[\e[0m\]\$ '
 
-                alias ls='ls --color=auto'
-                alias grep='grep --color=auto'
                 alias ll='ls -alF'
                 alias la='ls -A'
                 alias l='ls -CF'
@@ -93,28 +91,13 @@
                 bash
                 bash-completion
                 cacert
-                coreutils
-                gnugrep
-                gnused
-                gawk
-                file
-                less
                 watch
-                man
-                ncurses
-                which
                 tmuxWithMouse
                 htop
-                vim
-                nano
                 tree
                 jq
                 yq
-                zip
-                unzip
-                gnutar
                 gnupg
-                xz
                 ripgrep
                 fd
                 bat
@@ -124,9 +107,6 @@
                 ffmpeg
 
                 # Networking
-                openssh
-                curl
-                wget
                 netcat
                 bind
                 nmap
@@ -138,9 +118,7 @@
                 git
                 gh
                 git-lfs
-                gnumake
                 shellcheck
-                gcc
                 go
                 golangci-lint
                 gopls
@@ -160,15 +138,7 @@
                 grok
                 opencode
               ])
-              ++ nixpkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux (
-                with pkgs;
-                [
-                  procps
-                  traceroute
-                  iputils
-                  iproute2
-                ]
-              );
+              ++ nixpkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.traceroute;
           };
         }
       );
