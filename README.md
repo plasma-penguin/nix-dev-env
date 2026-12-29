@@ -68,9 +68,25 @@ or `type -a ls` to see which command Bash finds first.
 ## Maintenance
 
 Edit the package list in [flake.nix](flake.nix), then run `nix fmt` and
-`nix flake check`. The weekly workflow updates [flake.lock](flake.lock)
-and checks it before committing. To refresh the pins locally, run
-`nix flake update` followed by `nix flake check`.
+`nix flake check`. The [weekly update](.github/workflows/weekly-update.yml)
+checks Numtide’s source hashes for all five agents on every supported platform
+before committing [flake.lock](flake.lock). If verification fails or a release
+is unavailable, the update stops.
+
+The [verifier](.github/scripts/verify_agent_sources.py) checks Anthropic’s
+signed Claude Code manifest, npm’s registry signatures for OpenCode, and
+release checksums or official downloads for Antigravity and Grok. It hashes
+the tagged Codex source tree and checks its V8 downloads against GitHub’s
+release digests. These checks cover upstream downloads. Using the binary
+cache still means trusting Numtide’s builds.
+
+To run the same verification locally, use Python 3.11+, curl, GnuPG and OpenSSL.
+
+```sh
+nix flake update
+python3 .github/scripts/verify_agent_sources.py
+nix flake check
+```
 
 ## Optional binary cache
 
