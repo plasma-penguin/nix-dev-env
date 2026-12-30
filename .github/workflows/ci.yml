@@ -37,7 +37,19 @@ jobs:
       - run: nix shell . -c go version
       - run: nix develop -c node --version
       - name: Check the interactive Bash prompt, aliases and direnv hook
-        run: python3 .github/scripts/check-interactive-shell.py
+        run: |
+          nix shell --inputs-from . nixpkgs#expect -c expect <<'EOF'
+          set timeout 60
+          set env(TERM) xterm
+          set env(HISTFILE) /dev/null
+          spawn nix develop --no-update-lock-file
+          expect_before timeout { exit 1 }
+          expect -exact {[nix-dev] }
+          send -- {alias ll la l && declare -F _direnv_hook && [[ $PROMPT_COMMAND == *'_direnv_hook'* ]]; exit $?}
+          send "\r"
+          expect eof
+          exit [lindex [wait] 3]
+          EOF
 
   dependabot:
     name: Auto-merge tested action updates
