@@ -1,8 +1,9 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
-    branches: [main]
+    branches-ignore: ['dependabot/**']
   pull_request:
     branches: [main]
 
@@ -26,6 +27,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
         with:
           extra-conf: experimental-features = nix-command flakes
@@ -33,3 +36,94 @@ jobs:
       - run: nix flake check --no-update-lock-file
       - run: nix shell . -c go version
       - run: nix develop -c node --version
+      - name: Check the interactive Bash prompt, aliases and direnv hook
+        run: |
+          nix shell --inputs-from . nixpkgs#expect -c expect <<'EOF'
+          set timeout 60
+          set env(TERM) xterm
+          set env(HISTFILE) /dev/null
+          spawn nix develop --no-update-lock-file
+          expect_before timeout { exit 1 }
+          expect -exact {[nix-dev] }
+          send -- {alias ll la l && declare -F _direnv_hook && [[ $PROMPT_COMMAND == *'_direnv_hook'* ]]; exit $?}
+          send "\r"
+          expect eof
+          exit [lindex [wait] 3]
+          EOF
+
+  dependabot:
+    name: Auto-merge tested action updates
+    needs: check
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'dependabot/github_actions/') &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: write
+      checks: read
+      contents: write
+      pull-requests: write
+    steps:
+      # This job never checks out or runs code from the pull request.
+      - name: Enable auto-merge for workflow-only changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.head_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GH_REPO"
+          pull="$repo/pulls/$PR"
+          verify_pr() {
+            local current
+            current=$(gh api "$pull" --jq 'select(.state == "open" and .base.ref == "main" and (.draft | not)) | .head.sha')
+            if [[ "$current" != "$HEAD_SHA" ]]; then
+              echo "Skipping a closed, retargeted or superseded PR."
+              exit 0
+            fi
+          }
+          verify_pr
+          gh api --paginate --slurp "$pull/files" |
+            jq -e 'add | length > 0 and all(.[]; .status == "modified" and
+              (.filename | test("^\\.github/workflows/[^/]+\\.ya?ml$")))'
+
+          base=$(gh api "$repo/git/ref/heads/main" --jq .object.sha)
+          behind=$(gh api "$repo/compare/$base...$HEAD_SHA" --jq .behind_by)
+          [[ "$behind" =~ ^[0-9]+$ ]]
+          if (( behind > 0 )); then
+            # Updating a PR with GITHUB_TOKEN can leave its automatic CI awaiting
+            # approval. Dispatch CI explicitly on the refreshed branch once.
+            gh api -X PUT "$pull/update-branch" -f expected_head_sha="$HEAD_SHA"
+            for _ in {1..12}; do
+              sleep 5
+              updated=$(gh api "$pull" --jq .head.sha)
+              if [[ "$updated" != "$HEAD_SHA" ]]; then break; fi
+            done
+            [[ "$updated" != "$HEAD_SHA" ]] || { echo "Branch update timed out"; exit 1; }
+            parents=$(gh api "$repo/git/commits/$updated" --jq '[.parents[].sha] | join(" ")')
+            if [[ "$parents" != "$HEAD_SHA $base" ]]; then
+              echo "Another update superseded this run."
+              exit 0
+            fi
+            HEAD_SHA=$updated
+            run_id=$(gh api "$repo/actions/workflows/ci.yml/dispatches" \
+              -H 'X-GitHub-Api-Version: 2026-03-10' -f ref="$BRANCH" --jq '.workflow_run_id')
+            [[ "$run_id" =~ ^[0-9]+$ ]]
+            gh run watch "$run_id" --exit-status --interval 15
+            [[ "$(gh run view "$run_id" --json headSha --jq .headSha)" == "$HEAD_SHA" ]]
+            verify_pr
+          fi
+
+          latest=$(gh api "$repo/git/ref/heads/main" --jq .object.sha)
+          if [[ "$latest" != "$base" ]]; then
+            echo "main moved again. Leaving the PR open for fresh checks."
+            exit 0
+          fi
+          gh pr merge "$PR" --auto --squash --match-head-commit "$HEAD_SHA"

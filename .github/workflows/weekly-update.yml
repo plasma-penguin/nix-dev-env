@@ -6,30 +6,64 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
-concurrency: main-write
+concurrency: weekly-update
 
 jobs:
   update:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      lock: ${{ steps.update.outputs.lock }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
         with:
           extra-conf: experimental-features = nix-command flakes
+      - id: update
+        run: |
+          nix flake update
+          if ! git diff --quiet -- flake.lock; then
+            echo "lock=$(base64 -w0 flake.lock)" >> "$GITHUB_OUTPUT"
+          fi
 
-      - run: nix flake update
-      - name: Check and commit the nixpkgs update
+  publish:
+    needs: update
+    if: needs.update.outputs.lock != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      actions: write
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Publish only the commit that passed CI
+        env:
+          LOCK: ${{ needs.update.outputs.lock }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          if git diff --quiet -- flake.lock; then
-            exit 0
-          fi
-          nix flake check --no-update-lock-file --all-systems --no-build
-          nix flake check --no-update-lock-file
-          git config user.email "action@github.com"
-          git config user.name "GitHub Action"
-          git commit -m "chore: update nixpkgs" -- flake.lock
-          git push origin HEAD:main
+          set -euo pipefail
+          printf '%s' "$LOCK" | base64 --decode > flake.lock
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'chore: update nixpkgs' -- flake.lock
+
+          branch="automation/nixpkgs-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          sha=$(git rev-parse HEAD)
+          git push origin "HEAD:refs/heads/$branch"
+          trap 'git push --force-with-lease="refs/heads/$branch:$sha" origin ":refs/heads/$branch"' EXIT
+
+          # Token-authored pushes do not trigger push workflows. Dispatch CI on the candidate SHA.
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/dispatches" \
+            -H 'X-GitHub-Api-Version: 2026-03-10' -f ref="$branch" --jq '.workflow_run_id')
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          gh run watch "$run_id" --exit-status --interval 15
+          [[ "$(gh run view "$run_id" --json headSha --jq .headSha)" == "$sha" ]]
+
+          # A concurrent change to main makes this fast-forward fail safely.
+          git push origin HEAD:refs/heads/main
