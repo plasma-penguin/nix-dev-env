@@ -6,29 +6,16 @@ project’s flake, and personal tools like editors and AI clients on the host.
 
 ## Get started
 
-If you already use Nix with flakes, skip to [Open the shell](#open-the-shell).
+[Install Nix for Linux or macOS](https://nixos.org/download/), open a new
+terminal, and run `nix --version`. If you already have Nix with flakes
+enabled, go straight to [Open the shell](#open-the-shell).
 
-1. [Install Nix](https://nixos.org/download/) for your system.
+To enable flakes for your user, add this line to `~/.config/nix/nix.conf`.
+Create the directory and file if needed.
 
-   **Linux with systemd**
-
-   ```sh
-   curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install | sh -s -- --daemon
-   ```
-
-   **macOS**
-
-   ```sh
-   curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install | sh
-   ```
-
-2. Open a new terminal and run `nix --version`. If your installer hasn’t
-   enabled flakes, add this line to `~/.config/nix/nix.conf`, creating
-   the directory and file if needed.
-
-   ```ini
-   extra-experimental-features = nix-command flakes
-   ```
+```ini
+extra-experimental-features = nix-command flakes
+```
 
 ## Open the shell
 
@@ -95,22 +82,27 @@ your previous environment.
 
 ## Host tools and AI agents
 
-Install AI coding tools using each vendor’s official installer. The shell
-uses your existing `PATH` for these tools, SSH, editors, pagers, and
-utilities such as `curl`, `zip`, and `unzip`.
+Install Claude Code, Codex, or your preferred agent separately using the
+vendor’s official installer. The shell uses your existing `PATH` for these
+tools, SSH, editors, pagers, and utilities such as `curl`, `zip`, and `unzip`.
 
-From a project with a trusted flake, run `nix develop -c claude` to start
-Claude Code with the project’s tools. Substitute your preferred agent.
-In non-interactive shells, `cd` alone doesn’t trigger `direnv`. Use
-`direnv exec . npm test` to run a command with the approved environment.
+From a project with a trusted flake, run `nix develop -c claude` or
+`nix develop -c codex` to start the agent you installed. In non-interactive
+shells, `cd` alone doesn’t trigger `direnv`. Use `direnv exec . npm test`
+to run a command with the approved environment.
 
 `nix develop` adds Nix’s standard build tools, so `ls`, `sed`, `make`, and
 `cc` can resolve to Nix versions. Use `type -a` to check which command runs.
 
 ## Maintenance
 
-Edit [flake.nix](flake.nix), then run `nix fmt` and `nix flake check`.
-To try a newer nixpkgs locally, run `nix flake update` before checking.
+Edit [flake.nix](flake.nix) in a local Git checkout. From the repository
+root, run `nix fmt` and `nix flake check`. The formatter uses Git to find
+the files to format. To try a newer nixpkgs locally, run `nix flake update`
+before checking.
+
+CI builds and tests the shell on each supported platform. It also opens
+an interactive terminal to verify the prompt, Bash aliases and direnv hook.
 
 Every Sunday at 06:00 UTC, the [weekly workflow](.github/workflows/weekly-update.yml)
 updates [flake.lock](flake.lock) from `nixpkgs-unstable`. If the lockfile
@@ -120,7 +112,11 @@ platforms pass and `main` hasn’t moved. A failed run leaves `main` untouched.
 You can retry from **Actions → Weekly Update → Run workflow** on `main`.
 
 Dependabot groups GitHub Actions updates into weekly pull requests.
-CI requests GitHub auto-merge for tested, workflow-only updates from Dependabot.
+CI requests auto-merge only for tested Dependabot changes to workflow files.
+If the branch is behind `main`, CI updates it and tests the new commit once.
+If `main` moves again, the PR stays open. Comment `@dependabot rebase` on
+the PR to request another refresh.
+
 Keep **Allow auto-merge** enabled and require **Linux checks (amd64)**,
 **Linux checks (arm64)**, and **macOS checks** on `main`. Weekly updates
 need permission to fast-forward `main` after these checks pass.
